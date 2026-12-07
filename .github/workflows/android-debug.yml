@@ -53,8 +53,13 @@ jobs:
           for old, new in replacements.items():
               s = s.replace(old, new)
 
-          marker = "    }\\n}\\n\\ndependencies {"
-          config = """    }
+          dep_idx = s.find("\\ndependencies {")
+          if dep_idx < 0:
+              raise SystemExit("Could not find dependencies block")
+          android_close = s.rfind("\\n}", 0, dep_idx)
+          if android_close < 0:
+              raise SystemExit("Could not find end of android block")
+          config = """
 
               compileOptions {
                   sourceCompatibility = JavaVersion.VERSION_17
@@ -63,14 +68,9 @@ jobs:
 
               kotlinOptions {
                   jvmTarget = "17"
-              }
-          }
-
-          dependencies {"""
-          if marker in s:
-              s = s.replace(marker, config, 1)
-          elif "compileOptions {" not in s:
-              raise SystemExit("Could not find the android block insertion point")
+              }"""
+          if "compileOptions {" not in s:
+              s = s[:android_close] + config + s[android_close:]
           p.write_text(s)
           print("=== app/build.gradle.kts (patched) ===")
           print(s)
