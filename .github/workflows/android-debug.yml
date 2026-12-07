@@ -35,14 +35,24 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Align Java compiler target with Kotlin
+      - name: Force Android Java and Kotlin targets to 17
         working-directory: KageCam
         run: |
           cat > jvm-target.init.gradle <<'EOF'
-          allprojects {
-              tasks.withType(org.gradle.api.tasks.compile.JavaCompile).configureEach {
-                  sourceCompatibility = '17'
-                  targetCompatibility = '17'
+          gradle.projectsEvaluated {
+              allprojects {
+                  def androidExtension = extensions.findByName("android")
+                  if (androidExtension != null) {
+                      androidExtension.compileOptions.sourceCompatibility = JavaVersion.VERSION_17
+                      androidExtension.compileOptions.targetCompatibility = JavaVersion.VERSION_17
+                  }
+                  tasks.withType(org.gradle.api.tasks.compile.JavaCompile).configureEach {
+                      sourceCompatibility = JavaVersion.VERSION_17.toString()
+                      targetCompatibility = JavaVersion.VERSION_17.toString()
+                  }
+                  tasks.matching { it.name.toLowerCase().contains("kotlin") && it.hasProperty("kotlinOptions") }.configureEach {
+                      kotlinOptions.jvmTarget = "17"
+                  }
               }
           }
           EOF
