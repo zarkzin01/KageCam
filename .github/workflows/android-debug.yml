@@ -40,7 +40,6 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          import re
 
           p = Path("app/build.gradle.kts")
           s = p.read_text()
@@ -56,39 +55,24 @@ jobs:
           for old, new in replacements.items():
               s = s.replace(old, new)
 
-          # Find the android block and insert settings before its matching closing brace.
-          match = re.search(r'(?m)^android\\s*\\{', s)
-          if not match:
-              raise SystemExit("Could not find android block")
-          open_brace = s.find("{", match.start())
-          depth = 0
-          close_brace = -1
-          for i in range(open_brace, len(s)):
-              if s[i] == "{":
-                  depth += 1
-              elif s[i] == "}":
-                  depth -= 1
-                  if depth == 0:
-                      close_brace = i
-                      break
-          if close_brace < 0:
-              raise SystemExit("Could not find end of android block")
-
+          # Kotlin DSL allows configuring the Android extension in another block.
+          # Appending avoids depending on the source file's formatting or brace layout.
           config = """
+
+          android {
               compileOptions {
                   sourceCompatibility = JavaVersion.VERSION_17
                   targetCompatibility = JavaVersion.VERSION_17
               }
-
               kotlinOptions {
                   jvmTarget = "17"
               }
+          }
           """
-          if "compileOptions {" not in s:
-              s = s[:close_brace] + config + s[close_brace:]
+          if "KAGECAM_JVM17_CONFIG" not in s:
+              s += "\n// KAGECAM_JVM17_CONFIG\n" + config
           p.write_text(s)
-          print("Patched app/build.gradle.kts for Java/Kotlin 17")
-          print(s)
+          print("Applied Java/Kotlin JVM 17 configuration.")
           PY
 
       - name: Build debug APK
